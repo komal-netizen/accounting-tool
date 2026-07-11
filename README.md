@@ -1,0 +1,41 @@
+# Munim — Modern Accounting for India
+
+A fast, modern alternative to Tally for **freelancers, salaried professionals and small businesses** who need to manage their books, bank accounts and tax workings — without the slow, manual data entry Tally requires.
+
+## The core idea
+
+In Tally, entering a year of bank transactions means typing every line by hand. In Munim:
+
+1. **Add your bank account** (with opening balance).
+2. **Upload the bank statement** you download from net-banking — CSV, XLS or XLSX. HDFC, ICICI, SBI, Axis, Kotak and most other Indian bank formats are auto-detected (header row, day-first dates, `1,23,456.78` amounts, Dr/Cr columns). Re-uploading an overlapping statement is safe — duplicates are skipped automatically.
+3. **Review at speed.** Every transaction gets a suggested ledger from a three-layer engine:
+   - **Memory** — ledgers you picked before for the same payee (learned automatically),
+   - **Rules** — built-in matchers for Indian merchants and narration patterns (UPI / NEFT / IMPS / POS / ATM, Swiggy, Amazon, SIPs, EMIs, GST/TDS payments, rent, salary credits, bank charges…),
+   - **AI assist (optional)** — a Claude-powered pass for whatever is left, always shown as a suggestion, never auto-posted.
+
+   Then either work in **Focus mode** — one entry at a time, `Enter` to accept, `L` to change ledger, `S` to skip — or **Bulk mode**, where a whole year of entries is grouped by suggested ledger and posted in one click.
+4. **Reports fall out for free**: Trial Balance, P&L, Balance Sheet, Day Book, a **GST summary** (from GST-rated income ledgers) and an **ITR working sheet** (salary vs business receipts, expenses claimed, 44ADA presumptive comparison) — all exportable to CSV.
+
+Double-entry is maintained underneath (receipt/payment/contra vouchers, Tally-style ledger groups), so the books are real books — not just a categorized transaction list.
+
+### Why not PDF import?
+
+PDF table extraction is error-prone, and wrong numbers in books are worse than a small extra step. Every Indian bank's net-banking offers the same statement as XLS/CSV — Munim asks for that and imports it with zero reading errors.
+
+## Run it
+
+```bash
+cd accounting-app
+npm install
+npm run dev
+```
+
+Open http://localhost:3000. Data is stored locally in the browser (localStorage) — no signup, no server database. Use **Banking → “Try with a sample statement”** to see the whole flow with realistic data.
+
+### Optional AI assist
+
+Copy `.env.local.example` to `.env.local` and set `ANTHROPIC_API_KEY` to enable the ✨ AI assist button on the Review page. Everything else works without it.
+
+## Stack
+
+Next.js 14 (App Router) · TypeScript · Tailwind CSS · Zustand (localStorage persistence) · SheetJS (XLS/XLSX parsing) · Anthropic SDK (optional AI categorization).

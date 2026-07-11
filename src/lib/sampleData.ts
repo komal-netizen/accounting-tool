@@ -1,0 +1,65 @@
+import type { ParsedRow } from "./types";
+
+/**
+ * A realistic sample HDFC-style statement (one quarter) so users can try
+ * the import → review → post flow before uploading their own file.
+ */
+export function sampleStatementRows(): ParsedRow[] {
+  const rows: [string, string, number, "credit" | "debit"][] = [
+    ["2025-04-01", "NEFT CR-AXIS0001-ACME DESIGN STUDIO PVT LTD-INV 2041", 85000, "credit"],
+    ["2025-04-02", "UPI-SWIGGY-swiggy@icici-513349102-Order", 438, "debit"],
+    ["2025-04-03", "UPI-BLINKIT-blinkit@ybl-513351778-Groceries", 1240, "debit"],
+    ["2025-04-05", "ACH D- BAJAJ FINANCE LTD-EMI 004512", 8450, "debit"],
+    ["2025-04-05", "POS 416021XXXXXX INDIAN OIL SVC STN", 2000, "debit"],
+    ["2025-04-07", "UPI-NETFLIX ENTERTAINMENT-netflix@hdfcbank-Subscription", 649, "debit"],
+    ["2025-04-08", "IMPS-P2A-509912-RAVI KUMAR-RENT APRIL", 18000, "debit"],
+    ["2025-04-10", "RAZORPAY SOFTWARE PVT LTD SETTLEMENT T0425", 42350, "credit"],
+    ["2025-04-11", "UPI-ZOMATO LTD-zomato@paytm-513391220-Dinner", 612, "debit"],
+    ["2025-04-12", "UPI-AMAZON PAY INDIA-amazonpay@apl-Order 403-558", 3499, "debit"],
+    ["2025-04-14", "BILLPAY DR-BESCOM-ELECTRICITY BILL APR", 1860, "debit"],
+    ["2025-04-15", "UPI-JIO PREPAID RECHARGE-jio@ybl-Recharge", 749, "debit"],
+    ["2025-04-15", "ACH D- ICCL MF SIP-NIPPON INDIA GROWTH", 10000, "debit"],
+    ["2025-04-18", "UPI-UBER INDIA SYSTEMS-uber@axisbank-Trip", 284, "debit"],
+    ["2025-04-19", "ATM WDL-NWD-HDFC BANK ATM-KORAMANGALA", 5000, "debit"],
+    ["2025-04-21", "UPI-APOLLO PHARMACY-apollopharmacy@ybl-Medicines", 890, "debit"],
+    ["2025-04-24", "NEFT CR-HDFC0000123-GLOBEX TECHNOLOGIES-INV 2042", 64000, "credit"],
+    ["2025-04-25", "UPI-GOOGLE CLOUD INDIA-gcpindia@hdfcbank-Invoice", 2478, "debit"],
+    ["2025-04-28", "LIC PREMIUM 887342199 ONLINE PAYMENT", 12500, "debit"],
+    ["2025-04-30", "CREDIT INTEREST CAPITALISED", 1231, "credit"],
+    ["2025-05-01", "UPI-ZEPTO MARKETPLACE-zepto@icici-Groceries", 1685, "debit"],
+    ["2025-05-02", "IMPS-P2A-511240-RAVI KUMAR-RENT MAY", 18000, "debit"],
+    ["2025-05-05", "ACH D- BAJAJ FINANCE LTD-EMI 004512", 8450, "debit"],
+    ["2025-05-06", "GST PAYMENT CBIC EPAYMENT REF 22AAICS1122", 14320, "debit"],
+    ["2025-05-08", "UPI-IRCTC CF-irctc@sbi-Ticket PNR 4211", 2340, "debit"],
+    ["2025-05-09", "NEFT CR-AXIS0001-ACME DESIGN STUDIO PVT LTD-INV 2043", 85000, "credit"],
+    ["2025-05-12", "UPI-SWIGGY INSTAMART-swiggy@icici-Groceries", 942, "debit"],
+    ["2025-05-14", "POS 416021XXXXXX CROMA ELECTRONICS", 24990, "debit"],
+    ["2025-05-15", "ACH D- ICCL MF SIP-NIPPON INDIA GROWTH", 10000, "debit"],
+    ["2025-05-18", "UPI-CULT FIT HEALTHCARE-cultfit@axisbank-Membership", 1999, "debit"],
+    ["2025-05-20", "CONSOLIDATED CHARGES FOR A/C", 354, "debit"],
+    ["2025-05-22", "UPI-BOOKMYSHOW-bookmyshow@hdfcbank-Tickets", 780, "debit"],
+    ["2025-05-26", "RAZORPAY SOFTWARE PVT LTD SETTLEMENT T0525", 51200, "credit"],
+    ["2025-05-28", "TIN NSDL ADVANCE TAX Q1 AY2026-27", 25000, "debit"],
+    ["2025-05-30", "UPI-DMART AVENUE SUPERMARTS-dmart@hdfcbank", 2860, "debit"],
+    ["2025-06-02", "IMPS-P2A-514402-RAVI KUMAR-RENT JUNE", 18000, "debit"],
+    ["2025-06-04", "UPI-AIRTEL BROADBAND-airtel@icici-Bill", 1178, "debit"],
+    ["2025-06-05", "ACH D- BAJAJ FINANCE LTD-EMI 004512", 8450, "debit"],
+    ["2025-06-09", "NEFT CR-AXIS0001-ACME DESIGN STUDIO PVT LTD-INV 2044", 85000, "credit"],
+    ["2025-06-10", "UPI-GODADDY INDIA-godaddy@hdfcbank-Domain renewal", 1758, "debit"],
+    ["2025-06-12", "UPI-ZOMATO LTD-zomato@paytm-514491002-Lunch", 458, "debit"],
+    ["2025-06-15", "ACH D- ICCL MF SIP-NIPPON INDIA GROWTH", 10000, "debit"],
+    ["2025-06-16", "REFUND-AMAZON PAY INDIA ORDER 403-558", 3499, "credit"],
+    ["2025-06-18", "UPI-HP PETROL PUMP-hpcl@ybl-Fuel", 1800, "debit"],
+    ["2025-06-20", "UPI-PHARMEASY-pharmeasy@paytm-Medicines", 640, "debit"],
+    ["2025-06-24", "UPI-SPOTIFY INDIA-spotify@hdfcbank-Premium", 119, "debit"],
+    ["2025-06-25", "IMPS CR-508821-SHARMA ASSOCIATES-CONSULTING JUNE", 30000, "credit"],
+    ["2025-06-27", "UPI-MYNTRA DESIGNS-myntra@axisbank-Order", 2149, "debit"],
+    ["2025-06-30", "CREDIT INTEREST CAPITALISED", 1408, "credit"],
+  ];
+  return rows.map(([date, narration, amount, direction]) => ({
+    date,
+    narration,
+    amount,
+    direction,
+  }));
+}
