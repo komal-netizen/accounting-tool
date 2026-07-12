@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/ui";
 import { groupById } from "@/lib/chartOfAccounts";
 import {
@@ -17,10 +18,28 @@ import { useHydrated, useMunim } from "@/lib/store";
 const TABS = ["Trial Balance", "Profit & Loss", "Balance Sheet", "GST Summary", "ITR Summary"] as const;
 type Tab = (typeof TABS)[number];
 
+/** Deep-link keys used by the Gateway menu: /reports?tab=tb|pnl|bs|gst|itr */
+const TAB_KEYS: Record<string, Tab> = {
+  tb: "Trial Balance",
+  pnl: "Profit & Loss",
+  bs: "Balance Sheet",
+  gst: "GST Summary",
+  itr: "ITR Summary",
+};
+
 export default function ReportsPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-sm text-slate-400">Loading…</div>}>
+      <ReportsInner />
+    </Suspense>
+  );
+}
+
+function ReportsInner() {
   const hydrated = useHydrated();
+  const params = useSearchParams();
   const { ledgers, vouchers, settings } = useMunim();
-  const [tab, setTab] = useState<Tab>("Trial Balance");
+  const [tab, setTab] = useState<Tab>(TAB_KEYS[params.get("tab") ?? ""] ?? "Trial Balance");
 
   const fyYears = useMemo(() => {
     const years = new Set<number>([currentFyStartYear()]);

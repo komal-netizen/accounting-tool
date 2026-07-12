@@ -1,261 +1,262 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { PageHeader } from "@/components/ui";
-import {
-  currentFyStartYear,
-  fmtDate,
-  fmtINR,
-  fmtINRCompact,
-  fyLabel,
-  fyRange,
-  fyStartYear,
-} from "@/lib/format";
-import { computeBalances, computePnL, monthlySeries } from "@/lib/reports";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { currentFyStartYear, fmtDate, fmtINR, fyRange } from "@/lib/format";
+import { computeBalances, computePnL } from "@/lib/reports";
 import { useHydrated, useMunim } from "@/lib/store";
 
-export default function DashboardPage() {
+/**
+ * Gateway — the Tally-style home screen.
+ * Left: company/period info panel. Right: the Gateway menu with highlighted
+ * hotkeys; navigate with ↑ ↓ + Enter or press the highlighted letter.
+ */
+
+interface MenuItem {
+  label: string;
+  hotkey: string;
+  href: string;
+  section?: never;
+}
+interface MenuSection {
+  section: string;
+}
+type MenuEntry = MenuItem | MenuSection;
+
+const MENU: MenuEntry[] = [
+  { section: "Masters" },
+  { label: "Create Ledger", hotkey: "C", href: "/ledgers" },
+  { label: "CHart of Accounts", hotkey: "H", href: "/ledgers" },
+  { section: "Transactions" },
+  { label: "Import Bank Statement", hotkey: "I", href: "/banking" },
+  { label: "Review Entries", hotkey: "R", href: "/review" },
+  { label: "Day Book", hotkey: "D", href: "/daybook" },
+  { section: "Utilities" },
+  { label: "BaNking", hotkey: "N", href: "/banking" },
+  { label: "Compliance & TaX", hotkey: "X", href: "/compliance" },
+  { section: "Reports" },
+  { label: "Balance Sheet", hotkey: "B", href: "/reports?tab=bs" },
+  { label: "Profit & Loss A/c", hotkey: "P", href: "/reports?tab=pnl" },
+  { label: "Trial Balance", hotkey: "T", href: "/reports?tab=tb" },
+  { label: "GST Summary", hotkey: "G", href: "/reports?tab=gst" },
+  { label: "ITR Summary", hotkey: "S", href: "/reports?tab=itr" },
+];
+
+const isItem = (e: MenuEntry): e is MenuItem => !("section" in e);
+
+/** Render the label with its hotkey letter highlighted, Tally-style. */
+function HotLabel({ label, hotkey }: { label: string; hotkey: string }) {
+  const idx = label.indexOf(hotkey); // deliberate case-sensitive match ("CHart" → H)
+  const i = idx >= 0 ? idx : label.toUpperCase().indexOf(hotkey);
+  if (i < 0) return <>{label}</>;
+  return (
+    <>
+      {label.slice(0, i)}
+      <span className="font-bold text-red-600">{label[i]}</span>
+      {label.slice(i + 1)}
+    </>
+  );
+}
+
+export default function GatewayPage() {
   const hydrated = useHydrated();
+  const router = useRouter();
   const { ledgers, vouchers, pending, settings, updateSettings } = useMunim();
   const [editingName, setEditingName] = useState(false);
 
-  const fyYears = useMemo(() => {
-    const years = new Set<number>([currentFyStartYear()]);
-    vouchers.forEach((v) => years.add(fyStartYear(v.date)));
-    return Array.from(years).sort((a, b) => b - a);
-  }, [vouchers]);
-  const [fy, setFy] = useState(currentFyStartYear());
+  const itemIndexes = useMemo(
+    () => MENU.map((e, i) => (isItem(e) ? i : -1)).filter((i) => i >= 0),
+    []
+  );
+  const [selected, setSelected] = useState(itemIndexes[0]);
 
+  const fy = currentFyStartYear();
   const { from, to } = fyRange(fy);
   const pnl = useMemo(() => computePnL(ledgers, vouchers, from, to), [ledgers, vouchers, from, to]);
   const balances = useMemo(() => computeBalances(ledgers, vouchers), [ledgers, vouchers]);
-  const series = useMemo(() => monthlySeries(ledgers, vouchers, fy), [ledgers, vouchers, fy]);
-
-  const bankLedgers = ledgers.filter((l) => l.isBank);
   const cashBank = Array.from(balances.values())
     .filter((b) => b.ledger.isBank || b.ledger.groupId === "grp-cash")
-    .reduce((sum, b) => sum + b.balance, 0);
+    .reduce((s, b) => s + b.balance, 0);
   const pendingCount = pending.filter((p) => p.status === "pending").length;
-  const recent = [...vouchers].sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 8);
-  const ledgerName = (id: string) => ledgers.find((l) => l.id === id)?.name ?? "—";
+  const lastEntry = vouchers.reduce<string | null>(
+    (max, v) => (max === null || v.date > max ? v.date : max),
+    null
+  );
 
-  const maxBar = Math.max(1, ...series.map((p) => Math.max(p.income, p.expense)));
+  const todayLabel = new Date().toLocaleDateString("en-IN", {
+    weekday: "long",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+
+  // Keyboard: ↑/↓ + Enter, or press the highlighted hotkey directly.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA") return;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const pos = itemIndexes.indexOf(selected);
+        const next =
+          e.key === "ArrowDown"
+            ? itemIndexes[Math.min(pos + 1, itemIndexes.length - 1)]
+            : itemIndexes[Math.max(pos - 1, 0)];
+        setSelected(next);
+      } else if (e.key === "Enter") {
+        const entry = MENU[selected];
+        if (isItem(entry)) router.push(entry.href);
+      } else if (/^[a-zA-Z]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const hit = MENU.find(
+          (m): m is MenuItem => isItem(m) && m.hotkey === e.key.toUpperCase()
+        );
+        if (hit) router.push(hit.href);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selected, itemIndexes, router]);
 
   if (!hydrated) return <div className="p-8 text-sm text-slate-400">Loading your books…</div>;
 
   return (
-    <div>
-      <PageHeader
-        title={
-          editingName ? "" : settings.businessName
-        }
-        subtitle="Your books at a glance"
-        actions={
-          <>
-            {editingName ? (
-              <input
-                className="input w-64"
-                autoFocus
-                defaultValue={settings.businessName}
-                onBlur={(e) => {
-                  updateSettings({ businessName: e.target.value.trim() || "My Books" });
-                  setEditingName(false);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-                }}
-              />
-            ) : (
-              <button className="btn-secondary" onClick={() => setEditingName(true)}>
-                ✎ Rename
-              </button>
-            )}
-            <select className="input w-36" value={fy} onChange={(e) => setFy(+e.target.value)}>
-              {fyYears.map((y) => (
-                <option key={y} value={y}>
-                  {fyLabel(y)}
-                </option>
-              ))}
-            </select>
-          </>
-        }
-      />
+    <div className="min-h-[80vh]">
+      {/* Top strip, Tally-style */}
+      <div className="mb-4 flex items-center justify-between rounded-lg bg-brand-800 px-4 py-2 text-white">
+        <span className="text-sm font-semibold tracking-wide">
+          Gateway of {settings.businessName}
+        </span>
+        <span className="hidden text-xs text-brand-100/80 sm:block">
+          ↑ ↓ move · Enter open · or press a highlighted letter
+        </span>
+      </div>
 
       {pendingCount > 0 && (
         <Link
           href="/review"
-          className="mb-6 flex items-center justify-between rounded-xl border border-amber-300 bg-amber-50 px-5 py-4 transition-colors hover:bg-amber-100"
+          className="mb-4 flex items-center justify-between rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm hover:bg-amber-100"
         >
-          <div>
-            <div className="font-semibold text-amber-900">
-              {pendingCount} bank {pendingCount === 1 ? "entry" : "entries"} waiting for review
-            </div>
-            <div className="text-sm text-amber-700">
-              Most already have a suggested ledger — accept them in a few keystrokes.
-            </div>
-          </div>
-          <span className="btn-primary">Review now →</span>
+          <span className="font-medium text-amber-900">
+            {pendingCount} bank {pendingCount === 1 ? "entry" : "entries"} waiting for review
+          </span>
+          <span className="font-semibold text-amber-700">
+            <HotLabel label="Review" hotkey="R" /> →
+          </span>
         </Link>
       )}
 
-      {/* Stat cards */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label={`Income · ${fyLabel(fy)}`} value={fmtINR(pnl.totalIncome)} tone="green" />
-        <StatCard label={`Expenses · ${fyLabel(fy)}`} value={fmtINR(pnl.totalExpense)} tone="red" />
-        <StatCard
-          label={`Net ${pnl.netProfit >= 0 ? "Surplus" : "Deficit"} · ${fyLabel(fy)}`}
-          value={fmtINR(Math.abs(pnl.netProfit))}
-          tone={pnl.netProfit >= 0 ? "green" : "red"}
-        />
-        <StatCard label="Cash & Bank (today)" value={fmtINR(cashBank)} tone="blue" />
-      </div>
-
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        {/* Monthly chart */}
-        <div className="card p-5 lg:col-span-2">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="font-semibold">Income vs Expenses · {fyLabel(fy)}</h2>
-            <div className="flex items-center gap-4 text-xs text-slate-500">
-              <span className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" /> Income
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm bg-rose-400" /> Expenses
-              </span>
-            </div>
-          </div>
-          <div className="flex h-48 items-end gap-2">
-            {series.map((p) => (
-              <div key={p.month} className="flex flex-1 flex-col items-center gap-1">
-                <div className="flex h-40 w-full items-end justify-center gap-1">
-                  <div
-                    className="w-1/3 rounded-t bg-emerald-500/90"
-                    style={{ height: `${(p.income / maxBar) * 100}%` }}
-                    title={`Income ${fmtINRCompact(p.income)}`}
-                  />
-                  <div
-                    className="w-1/3 rounded-t bg-rose-400/90"
-                    style={{ height: `${(p.expense / maxBar) * 100}%` }}
-                    title={`Expenses ${fmtINRCompact(p.expense)}`}
-                  />
+      <div className="grid gap-4 lg:grid-cols-5">
+        {/* LEFT — info panel */}
+        <div className="lg:col-span-3">
+          <div className="card overflow-hidden">
+            <div className="grid grid-cols-2 border-b border-slate-200">
+              <div className="p-4">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-brand-600">
+                  Current Period
                 </div>
-                <span className="text-[10px] text-slate-400">{p.label}</span>
+                <div className="mt-1 font-semibold">
+                  1-Apr-{String(fy % 100).padStart(2, "0")} to 31-Mar-
+                  {String((fy + 1) % 100).padStart(2, "0")}
+                </div>
               </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Bank accounts */}
-        <div className="card p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="font-semibold">Bank Accounts</h2>
-            <Link href="/banking" className="text-sm font-medium text-brand-600 hover:underline">
-              Manage →
-            </Link>
-          </div>
-          {bankLedgers.length === 0 ? (
-            <div className="text-sm text-slate-500">
-              No bank account yet.{" "}
-              <Link href="/banking" className="font-medium text-brand-600 hover:underline">
-                Add one and upload a statement
-              </Link>{" "}
-              to get started in under a minute.
+              <div className="p-4 text-right">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-brand-600">
+                  Current Date
+                </div>
+                <div className="mt-1 font-semibold">{todayLabel}</div>
+              </div>
             </div>
-          ) : (
-            <ul className="divide-y divide-slate-100">
-              {bankLedgers.map((l) => (
-                <li key={l.id} className="flex items-center justify-between py-2.5">
-                  <div>
-                    <div className="text-sm font-medium">{l.name}</div>
-                    <div className="text-xs text-slate-400">
-                      {l.bankName}
-                      {l.accountNumber ? ` · ••${l.accountNumber.slice(-4)}` : ""}
-                    </div>
-                  </div>
-                  <div className="text-sm font-semibold">
-                    {fmtINR(balances.get(l.id)?.balance ?? 0)}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
+            <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-brand-600">
+                Name of Company
+              </span>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-brand-600">
+                Date of Last Entry
+              </span>
+            </div>
+            <div className="flex items-center justify-between px-4 py-3">
+              {editingName ? (
+                <input
+                  className="input w-64"
+                  autoFocus
+                  defaultValue={settings.businessName}
+                  onBlur={(e) => {
+                    updateSettings({ businessName: e.target.value.trim() || "My Books" });
+                    setEditingName(false);
+                  }}
+                  onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+                />
+              ) : (
+                <button
+                  className="font-bold hover:text-brand-600"
+                  title="Click to rename"
+                  onClick={() => setEditingName(true)}
+                >
+                  {settings.businessName} ✎
+                </button>
+              )}
+              <span className="font-semibold">
+                {lastEntry ? fmtDate(lastEntry) : "— no entries —"}
+              </span>
+            </div>
+          </div>
 
-          <h2 className="mb-3 mt-6 font-semibold">Quick actions</h2>
-          <div className="grid gap-2">
-            <Link href="/banking" className="btn-secondary justify-start">
-              ⬆ Upload bank statement
-            </Link>
-            <Link href="/daybook" className="btn-secondary justify-start">
-              ＋ Manual voucher entry
-            </Link>
-            <Link href="/reports" className="btn-secondary justify-start">
-              📊 Trial Balance & P&L
-            </Link>
+          {/* Quick figures */}
+          <div className="mt-4 grid grid-cols-3 gap-3">
+            <Figure label="Income (FY)" value={fmtINR(pnl.totalIncome)} tone="text-emerald-700" />
+            <Figure label="Expenses (FY)" value={fmtINR(pnl.totalExpense)} tone="text-rose-600" />
+            <Figure label="Cash & Bank" value={fmtINR(cashBank)} tone="text-brand-700" />
+          </div>
+
+          <p className="mt-4 text-xs leading-relaxed text-slate-400">
+            Books follow the Indian financial year (April–March) and double-entry vouchers
+            (receipt / payment / contra / journal). GST 2.0 slabs, e-way bill rules and the
+            Income-tax Act 2025 are on the Compliance &amp; Tax screen.
+          </p>
+        </div>
+
+        {/* RIGHT — Gateway menu */}
+        <div className="lg:col-span-2">
+          <div className="overflow-hidden rounded-xl border border-slate-300 shadow-sm">
+            <div className="bg-brand-700 px-4 py-2 text-center text-sm font-bold text-white">
+              Gateway of {settings.businessName}
+            </div>
+            <div className="bg-brand-50 px-2 py-3">
+              {MENU.map((entry, i) =>
+                "section" in entry ? (
+                  <div
+                    key={`s-${entry.section}`}
+                    className="px-3 pb-1 pt-3 text-[11px] font-bold uppercase tracking-wider text-brand-500 first:pt-1"
+                  >
+                    {entry.section}
+                  </div>
+                ) : (
+                  <Link
+                    key={`${entry.href}-${entry.label}`}
+                    href={entry.href}
+                    onMouseEnter={() => setSelected(i)}
+                    className={`block rounded px-3 py-1.5 text-sm font-medium text-brand-900 ${
+                      selected === i ? "bg-amber-300" : "hover:bg-amber-100"
+                    }`}
+                  >
+                    <HotLabel label={entry.label} hotkey={entry.hotkey} />
+                  </Link>
+                )
+              )}
+            </div>
           </div>
         </div>
-      </div>
-
-      {/* Recent vouchers */}
-      <div className="card mt-6 overflow-x-auto p-5">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-semibold">Recent entries</h2>
-          <Link href="/daybook" className="text-sm font-medium text-brand-600 hover:underline">
-            Day Book →
-          </Link>
-        </div>
-        {recent.length === 0 ? (
-          <p className="text-sm text-slate-500">
-            Nothing posted yet. Upload a bank statement — entries you accept in Review will show
-            up here and flow into every report automatically.
-          </p>
-        ) : (
-          <table className="w-full min-w-[640px]">
-            <thead>
-              <tr className="border-b border-slate-100">
-                <th className="th">Date</th>
-                <th className="th">Type</th>
-                <th className="th">Debit</th>
-                <th className="th">Credit</th>
-                <th className="th text-right">Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {recent.map((v) => (
-                <tr key={v.id} className="border-b border-slate-50">
-                  <td className="td whitespace-nowrap">{fmtDate(v.date)}</td>
-                  <td className="td capitalize">{v.type}</td>
-                  <td className="td">{ledgerName(v.drLedgerId)}</td>
-                  <td className="td">{ledgerName(v.crLedgerId)}</td>
-                  <td className="td text-right font-medium">{fmtINR(v.amount)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
       </div>
     </div>
   );
 }
 
-function StatCard({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: string;
-  tone: "green" | "red" | "blue";
-}) {
-  const tones = {
-    green: "border-l-emerald-500",
-    red: "border-l-rose-400",
-    blue: "border-l-brand-500",
-  } as const;
+function Figure({ label, value, tone }: { label: string; value: string; tone: string }) {
   return (
-    <div className={`card border-l-4 p-5 ${tones[tone]}`}>
-      <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</div>
-      <div className="mt-2 text-2xl font-bold tracking-tight">{value}</div>
+    <div className="card px-4 py-3">
+      <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{label}</div>
+      <div className={`mt-1 truncate text-lg font-bold ${tone}`}>{value}</div>
     </div>
   );
 }

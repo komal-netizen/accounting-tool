@@ -18,6 +18,10 @@ In Tally, entering a year of bank transactions means typing every line by hand. 
 
 Double-entry is maintained underneath (receipt/payment/contra vouchers, Tally-style ledger groups), so the books are real books — not just a categorized transaction list.
 
+The home screen is a **Gateway of Tally-style menu** — company/period panel on the left, keyboard-driven menu on the right (↑/↓ + Enter, or press the highlighted hotkey letter), so Tally users feel instantly at home.
+
+A **Compliance & Tax** screen encodes current Indian rules (verified July 2026) and applies them to your actual books: GST 2.0 slabs (0/5/18/40 after the 22-Sep-2025 reform), registration & composition thresholds, e-invoice (₹5 crore) and e-way bill (₹50,000) rules with the 2025–26 changes, GSTR-1/3B/QRMP behaviour (hard-locked 3B, 3-year filing bar), presumptive taxation (44AD ₹3 cr / 44ADA ₹75 lakh with the 95% digital condition, as carried into the Income-tax Act 2025), tax-audit limits, TDS quick reference, and a live due-date calendar (GSTR-1/3B, advance tax, ITR, GSTR-9).
+
 ### Why not PDF import?
 
 PDF table extraction is error-prone, and wrong numbers in books are worse than a small extra step. Every Indian bank's net-banking offers the same statement as XLS/CSV — Munim asks for that and imports it with zero reading errors.

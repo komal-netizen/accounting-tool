@@ -11,6 +11,7 @@ const NAV = [
   { href: "/review", label: "Review Entries", icon: "⚡" },
   { href: "/daybook", label: "Day Book", icon: "📒" },
   { href: "/ledgers", label: "Ledgers", icon: "🗂" },
+  { href: "/compliance", label: "Compliance & Tax", icon: "⚖" },
   { href: "/reports", label: "Reports", icon: "📊" },
 ];
 

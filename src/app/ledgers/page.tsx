@@ -237,7 +237,9 @@ function LedgerModal({
               value={gstRate}
               onChange={(e) => setGstRate(e.target.value)}
             />
-            <p className="mt-1 text-xs text-slate-400">For income ledgers — powers GST report.</p>
+            <p className="mt-1 text-xs text-slate-400">
+              GST 2.0 slabs: 0, 5, 18 or 40. Powers the GST Summary report.
+            </p>
           </div>
         </div>
         <div className="flex justify-between gap-2">
