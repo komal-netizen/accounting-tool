@@ -107,4 +107,10 @@ export interface ParseResult {
   rows: ParsedRow[];
   skipped: number;
   warnings: string[];
+  /** True when the file is a password-protected PDF and no (or the wrong) password was supplied. */
+  needsPassword?: boolean;
+  /** When needsPassword is true, distinguishes "never asked" from "wrong password, ask again". */
+  passwordIncorrect?: boolean;
+  /** True when rows came from best-effort PDF text-position reconstruction, not a real table. */
+  fromPdf?: boolean;
 }

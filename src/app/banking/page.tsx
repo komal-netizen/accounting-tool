@@ -23,16 +23,22 @@ export default function BankingPage() {
   const [importSummary, setImportSummary] = useState<{ added: number; duplicates: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [dragOver, setDragOver] = useState(false);
+  const [pdfPending, setPdfPending] = useState<{ file: File; wrongTry: boolean } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const activeBank = selectedBank || bankLedgers[0]?.id || "";
 
-  async function handleFile(file: File) {
+  async function handleFile(file: File, password?: string) {
     setBusy(true);
     setImportSummary(null);
-    const result = await parseStatementFile(file);
-    setParseResult({ ...result, fileName: file.name });
+    const result = await parseStatementFile(file, password);
     setBusy(false);
+    if (result.needsPassword) {
+      setPdfPending({ file, wrongTry: !!result.passwordIncorrect });
+      return;
+    }
+    setPdfPending(null);
+    setParseResult({ ...result, fileName: file.name });
   }
 
   function confirmImport() {
@@ -148,8 +154,9 @@ export default function BankingPage() {
             </span>
           </h2>
           <p className="mx-auto mt-1 max-w-xl text-sm text-slate-500">
-            CSV, XLS and XLSX exports from net-banking work best — they import with zero reading
-            errors. PDF statements are intentionally not parsed to keep your books accurate.
+            CSV, XLS and XLSX exports from net-banking are most reliable. PDF statements are also
+            supported, including password-protected ones — you'll be asked for the password, and
+            you'll always see a preview to check before anything is imported.
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
             <button
@@ -244,6 +251,11 @@ export default function BankingPage() {
       {/* Parse preview modal */}
       {parseResult && (
         <Modal title={`Preview — ${parseResult.fileName}`} onClose={() => setParseResult(null)} wide>
+          {parseResult.fromPdf && (
+            <div className="mb-3 flex items-center gap-2 rounded-lg border border-sky-300 bg-sky-50 px-4 py-2 text-xs font-medium text-sky-800">
+              📄 Extracted from PDF — check every row below carefully before importing.
+            </div>
+          )}
           {parseResult.warnings.map((w, i) => (
             <div key={i} className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
               {w}
@@ -312,6 +324,16 @@ export default function BankingPage() {
         </Modal>
       )}
 
+      {pdfPending && (
+        <PdfPasswordModal
+          fileName={pdfPending.file.name}
+          wrongTry={pdfPending.wrongTry}
+          busy={busy}
+          onCancel={() => setPdfPending(null)}
+          onSubmit={(password) => void handleFile(pdfPending.file, password)}
+        />
+      )}
+
       {showAddBank && (
         <AddBankModal
           onClose={() => setShowAddBank(false)}
@@ -330,6 +352,77 @@ export default function BankingPage() {
         />
       )}
     </div>
+  );
+}
+
+function PdfPasswordModal({
+  fileName,
+  wrongTry,
+  busy,
+  onCancel,
+  onSubmit,
+}: {
+  fileName: string;
+  wrongTry: boolean;
+  busy: boolean;
+  onCancel: () => void;
+  onSubmit: (password: string) => void;
+}) {
+  const [password, setPassword] = useState("");
+  const [reveal, setReveal] = useState(false);
+
+  return (
+    <Modal title="Password-protected PDF" onClose={onCancel}>
+      <div className="space-y-4">
+        <p className="text-sm text-slate-600">
+          <b className="break-all">{fileName}</b> is locked. Indian bank statements are usually
+          protected with your <b>PAN + date of birth</b>, your <b>customer/account ID</b>, or a
+          combination the bank emailed you — check the download page or email for the exact
+          format your bank uses.
+        </p>
+        {wrongTry && (
+          <div className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+            That password didn't work — please try again.
+          </div>
+        )}
+        <div>
+          <label className="label">PDF password</label>
+          <div className="flex gap-2">
+            <input
+              className="input"
+              type={reveal ? "text" : "password"}
+              autoFocus
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && password && onSubmit(password)}
+            />
+            <button
+              type="button"
+              className="btn-secondary shrink-0"
+              onClick={() => setReveal((v) => !v)}
+              tabIndex={-1}
+            >
+              {reveal ? "Hide" : "Show"}
+            </button>
+          </div>
+        </div>
+        <div className="flex justify-end gap-2">
+          <button className="btn-secondary" onClick={onCancel} disabled={busy}>
+            Cancel
+          </button>
+          <button
+            className="btn-primary"
+            disabled={!password || busy}
+            onClick={() => onSubmit(password)}
+          >
+            {busy ? "Unlocking…" : "Unlock & preview"}
+          </button>
+        </div>
+        <p className="text-xs text-slate-400">
+          The password is only used in your browser to open the file — it's never sent anywhere.
+        </p>
+      </div>
+    </Modal>
   );
 }
 

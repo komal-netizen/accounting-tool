@@ -7,7 +7,7 @@ A fast, modern alternative to Tally for **freelancers, salaried professionals an
 In Tally, entering a year of bank transactions means typing every line by hand. In Munim:
 
 1. **Add your bank account** (with opening balance).
-2. **Upload the bank statement** you download from net-banking — CSV, XLS or XLSX. HDFC, ICICI, SBI, Axis, Kotak and most other Indian bank formats are auto-detected (header row, day-first dates, `1,23,456.78` amounts, Dr/Cr columns). Re-uploading an overlapping statement is safe — duplicates are skipped automatically.
+2. **Upload the bank statement** you download from net-banking — CSV, XLS, XLSX **or PDF** (including password-protected PDFs). HDFC, ICICI, SBI, Axis, Kotak and most other Indian bank formats are auto-detected (header row, day-first dates, `1,23,456.78` amounts, Dr/Cr columns). Re-uploading an overlapping statement is safe — duplicates are skipped automatically.
 3. **Review at speed.** Every transaction gets a suggested ledger from a three-layer engine:
    - **Memory** — ledgers you picked before for the same payee (learned automatically),
    - **Rules** — built-in matchers for Indian merchants and narration patterns (UPI / NEFT / IMPS / POS / ATM, Swiggy, Amazon, SIPs, EMIs, GST/TDS payments, rent, salary credits, bank charges…),
@@ -22,9 +22,15 @@ The home screen is a **Gateway of Tally-style menu** — company/period panel on
 
 A **Compliance & Tax** screen encodes current Indian rules (verified July 2026) and applies them to your actual books: GST 2.0 slabs (0/5/18/40 after the 22-Sep-2025 reform), registration & composition thresholds, e-invoice (₹5 crore) and e-way bill (₹50,000) rules with the 2025–26 changes, GSTR-1/3B/QRMP behaviour (hard-locked 3B, 3-year filing bar), presumptive taxation (44AD ₹3 cr / 44ADA ₹75 lakh with the 95% digital condition, as carried into the Income-tax Act 2025), tax-audit limits, TDS quick reference, and a live due-date calendar (GSTR-1/3B, advance tax, ITR, GSTR-9).
 
-### Why not PDF import?
+### PDF & password-protected PDF import
 
-PDF table extraction is error-prone, and wrong numbers in books are worse than a small extra step. Every Indian bank's net-banking offers the same statement as XLS/CSV — Munim asks for that and imports it with zero reading errors.
+Indian bank statements are very often delivered as **password-protected PDFs** (locked with a PAN + date-of-birth or customer-ID style password). Munim handles them:
+
+- Drop in a PDF and, if it's locked, you're prompted for the password. It's used **only in your browser** (via [pdf.js](https://mozilla.github.io/pdf.js/)) to open the file — never uploaded anywhere.
+- A PDF has no real table structure, so Munim reconstructs the columns from the position of every text run on the page, then feeds that through the same date/amount/Dr-Cr parser used for CSV/XLS.
+- Because reconstruction is best-effort, PDF imports run an automatic **running-balance reconciliation** (each row's closing balance must equal the previous balance ± the amount) and show the result, plus the usual preview, so you can confirm before posting. Scanned/image-only PDFs (no selectable text) are detected and rejected with a clear message.
+
+CSV/XLS/XLSX from net-banking is still the most reliable path when you have the choice, so Munim nudges toward it — but PDF is there when that's all your bank gives you.
 
 ## Run it
 

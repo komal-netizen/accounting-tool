@@ -1,4 +1,5 @@
 import * as XLSX from "xlsx";
+import { PdfNoTextError, PdfPasswordRequiredError, extractPdfGrid } from "./pdfStatement";
 import type { ParsedRow, ParseResult, TxnDirection } from "./types";
 
 /**
@@ -209,7 +210,7 @@ export function txnKey(
 
 const SUMMARY_ROW = /(opening|closing)\s+balance|^total\b|grand total|statement summary|carried forward|brought forward/i;
 
-function parseGrid(grid: unknown[][]): ParseResult {
+export function parseGrid(grid: unknown[][]): ParseResult {
   const detected = detectColumns(grid);
   if (!detected) {
     return {
@@ -328,9 +329,39 @@ export function parseCSV(text: string): string[][] {
   return out;
 }
 
+// -------------------------------------------------------- reconciliation
+
+/**
+ * Cross-check parsed rows against their own Closing Balance column, where
+ * present: balance[i] should equal balance[i-1] +/- amount[i]. This is a
+ * strong, self-contained signal that column alignment and Dr/Cr direction
+ * were extracted correctly — most valuable for PDF imports, where there is
+ * no real table structure to rely on.
+ */
+export function runningBalanceCheck(
+  rows: ParsedRow[]
+): { checked: number; matched: number } | null {
+  const withBalance = rows.filter((r) => typeof r.balance === "number");
+  if (withBalance.length < 2) return null;
+  let checked = 0;
+  let matched = 0;
+  for (let i = 1; i < withBalance.length; i++) {
+    const prev = withBalance[i - 1];
+    const cur = withBalance[i];
+    if (prev.balance == null || cur.balance == null) continue;
+    checked++;
+    const expected = prev.balance + (cur.direction === "credit" ? cur.amount : -cur.amount);
+    if (Math.abs(expected - cur.balance) < 0.02) matched++;
+  }
+  return checked > 0 ? { checked, matched } : null;
+}
+
 // ------------------------------------------------------------ entry point
 
-export async function parseStatementFile(file: File): Promise<ParseResult> {
+const PDF_BEST_EFFORT_WARNING =
+  "PDF import reconstructs the table from text positions on the page (a PDF has no real spreadsheet structure) — please double-check dates, amounts and whether each entry landed as money in or money out before importing. CSV/XLS from net-banking is more reliable if you have the option.";
+
+export async function parseStatementFile(file: File, password?: string): Promise<ParseResult> {
   const name = file.name.toLowerCase();
   try {
     if (name.endsWith(".csv") || name.endsWith(".txt")) {
@@ -355,18 +386,40 @@ export async function parseStatementFile(file: File): Promise<ParseResult> {
       return parseGrid(best);
     }
     if (name.endsWith(".pdf")) {
-      return {
-        rows: [],
-        skipped: 0,
-        warnings: [
-          "PDF statements are error-prone to read, and wrong numbers in your books are worse than a small extra step. Every Indian bank's net-banking lets you download the same statement as Excel (XLS/XLSX) or CSV — please upload that format for a 100% accurate import.",
-        ],
-      };
+      try {
+        const grid = await extractPdfGrid(file, password);
+        const result = parseGrid(grid);
+        const warnings = [PDF_BEST_EFFORT_WARNING, ...result.warnings];
+        const recon = runningBalanceCheck(result.rows);
+        if (recon) {
+          const pct = Math.round((recon.matched / recon.checked) * 100);
+          warnings.push(
+            pct === 100
+              ? `Running-balance check passed on all ${recon.checked} entries with a closing balance — strong sign the extraction is correct.`
+              : `Running-balance check: only ${recon.matched} of ${recon.checked} entries reconcile against the statement's closing balance (${pct}%) — review the preview carefully, some rows may be misaligned.`
+          );
+        }
+        return { ...result, warnings, fromPdf: true };
+      } catch (err) {
+        if (err instanceof PdfPasswordRequiredError) {
+          return { rows: [], skipped: 0, warnings: [], needsPassword: true, passwordIncorrect: err.wasIncorrect };
+        }
+        if (err instanceof PdfNoTextError) {
+          return {
+            rows: [],
+            skipped: 0,
+            warnings: [
+              "This PDF has no selectable text — it looks like a scanned image rather than a bank-generated statement, so nothing can be extracted from it. Please download the statement as CSV or XLS/XLSX from net-banking instead.",
+            ],
+          };
+        }
+        throw err;
+      }
     }
     return {
       rows: [],
       skipped: 0,
-      warnings: ["Unsupported file type. Upload a CSV, XLS or XLSX bank statement."],
+      warnings: ["Unsupported file type. Upload a CSV, XLS, XLSX or PDF bank statement."],
     };
   } catch (err) {
     return {
